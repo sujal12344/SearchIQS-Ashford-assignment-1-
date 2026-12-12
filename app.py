@@ -1,6 +1,7 @@
 """Web control panel and customizable scheduler for the SearchIQS Ashford CT scraper."""
 from __future__ import annotations
 
+import csv
 import json
 import logging
 import os
@@ -19,7 +20,7 @@ from apscheduler.triggers.date import DateTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel, Field
 
 from main import write_csv
@@ -292,6 +293,44 @@ def health() -> Dict[str, bool]:
 @app.get("/favicon.ico", status_code=204)
 def favicon() -> None:
     return None
+
+
+def _latest_csv() -> Optional[Path]:
+    out_dir = BASE_DIR / "output"
+    if not out_dir.exists():
+        return None
+    files = sorted(out_dir.glob("*.csv"), key=lambda p: p.stat().st_mtime, reverse=True)
+    return files[0] if files else None
+
+
+@app.get("/api/csv")
+def download_latest_csv():
+    path = _latest_csv()
+    if not path:
+        raise HTTPException(status_code=404, detail="No CSV generated yet.")
+    return FileResponse(path, media_type="text/csv", filename=path.name)
+
+
+@app.get("/api/preview")
+def preview_latest_csv(limit: int = 10) -> Dict[str, Any]:
+    path = _latest_csv()
+    if not path:
+        return {"filename": None, "total": 0, "columns": COLUMNS, "rows": []}
+    with path.open("r", encoding="utf-8", newline="") as fh:
+        all_rows = list(csv.DictReader(fh))
+    return {
+        "filename": path.name,
+        "total": len(all_rows),
+        "columns": COLUMNS,
+        "rows": all_rows[: max(1, min(limit, 50))],
+    }
+
+
+@app.post("/api/logs/clear")
+def clear_logs() -> Dict[str, bool]:
+    with _log_lock:
+        _log_buffer.clear()
+    return {"ok": True}
 
 
 @app.get("/api/status")
