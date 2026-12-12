@@ -252,6 +252,9 @@ class SearchIQSClient:
         retries: int = 3,
         timeout: Tuple[int, int] = (10, 60),
         debug_dir: Optional[str] = None,
+        cf_clearance: Optional[str] = None,
+        cookies: Optional[Dict[str, str]] = None,
+        user_agent: Optional[str] = None,
     ):
         self.base_url = base_url
         self.delay = delay
@@ -262,6 +265,15 @@ class SearchIQSClient:
         self._last_request = 0.0
         self.session = requests.Session()  # keeps the ASP.NET_SessionId cookie between calls
         self.session.headers.update(HEADERS)
+        if user_agent:
+            self.session.headers["User-Agent"] = user_agent
+        cookie_domain = urlparse(base_url).hostname or "www.searchiqs.com"
+        if cf_clearance:
+            self.session.cookies.set("cf_clearance", cf_clearance, domain=cookie_domain)
+        if cookies:
+            for k, v in cookies.items():
+                if v:
+                    self.session.cookies.set(k, v, domain=cookie_domain)
         if proxy:
             self.session.proxies.update({"http": proxy, "https": proxy})
 
@@ -285,7 +297,8 @@ class SearchIQSClient:
             self._dump(label, resp, force=True)
             raise BlockedError(
                 f"{label}: blocked or challenged by the site (HTTP {resp.status_code}). "
-                "Check that a US VPN / US proxy (--proxy or PROXY_URL) is active, then retry."
+                "Check that a US VPN / US proxy (--proxy or PROXY_URL) is active and that "
+                "CF_CLEARANCE in .env is fresh and matches your current IP and USER_AGENT."
             )
 
     def _request(self, method: str, url: str, label: str, **kwargs) -> requests.Response:

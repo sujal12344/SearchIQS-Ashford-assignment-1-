@@ -20,6 +20,10 @@ def parse_args(argv=None) -> argparse.Namespace:
     p.add_argument("--days", type=int, default=80, help="look-back window: From Date = today - DAYS (default 80)")
     p.add_argument("--proxy", default=os.getenv("PROXY_URL") or None,
                    help="optional US proxy, e.g. http://user:pass@host:port (not needed when a US VPN is on)")
+    p.add_argument("--cf-clearance", default=os.getenv("CF_CLEARANCE") or None,
+                   help="Cloudflare cf_clearance cookie value (or set CF_CLEARANCE in .env)")
+    p.add_argument("--user-agent", default=os.getenv("USER_AGENT") or None,
+                   help="User-Agent header matching the browser that obtained CF_CLEARANCE")
     p.add_argument("--delay", type=float, default=1.0, help="seconds between requests (default 1.0)")
     p.add_argument("--max-pages", type=int, default=500, help="safety cap on result pages")
     p.add_argument("--csv", help="CSV backup path (default: output/land_records_<from>_<to>.csv)")
@@ -51,11 +55,18 @@ def main(argv=None) -> int:
     date_from = date_to - timedelta(days=args.days)
     log.info("Date range: %s -> %s (%d days)", date_from.strftime("%m/%d/%Y"), date_to.strftime("%m/%d/%Y"), args.days)
 
+    extra_cookies = {}
+    if os.getenv("ASP_NET_SESSION_ID"):
+        extra_cookies["ASP.NET_SessionId"] = os.getenv("ASP_NET_SESSION_ID")
+
     client = SearchIQSClient(
         base_url=args.base_url,
         proxy=args.proxy,
         delay=args.delay,
         debug_dir="debug" if args.debug else None,
+        cf_clearance=args.cf_clearance,
+        cookies=extra_cookies or None,
+        user_agent=args.user_agent,
     )
     if not args.skip_ip_check:
         client.check_exit_ip()

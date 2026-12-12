@@ -49,12 +49,14 @@ Output: the Google Sheet URL is printed at the end; a CSV copy is saved in `outp
 |---|---|
 | `--days` | look-back window, default 80 (`From Date = today - days`) |
 | `--proxy` / `PROXY_URL` | optional US proxy (not needed if the machine is on a US VPN) |
+| `--cf-clearance` / `CF_CLEARANCE` | Cloudflare `cf_clearance` cookie copied from a browser session on the same IP |
+| `--user-agent` / `USER_AGENT` | `User-Agent` header matching the browser that obtained `CF_CLEARANCE` |
 | `--sheet-id` / `SHEET_ID` | write into an existing sheet |
 | `--delay` | seconds between requests (default 1.0) |
 | `GOOGLE_SERVICE_ACCOUNT_FILE` / `GOOGLE_SERVICE_ACCOUNT_JSON` | credentials (file path or the whole JSON) |
 
 ## Troubleshooting
 
-- **"blocked or challenged (HTTP 403)"** – the exit IP is not accepted: check the VPN (the script logs the exit IP/country at start), try another US server.
+- **"blocked or challenged (HTTP 403)"** – the exit IP or session is challenged by Cloudflare: check the VPN (the script logs the exit IP/country at start), or open the site in a browser on the same IP, copy the `cf_clearance` cookie and `User-Agent` into `.env` (`CF_CLEARANCE` / `USER_AGENT`), and retry.
 - **"Results table not found"** – run with `--debug` and check `debug/*.html`; the parser is in `searchiqs.py → parse_results()`.
 - **Google errors** – make sure both APIs are enabled and the sheet is shared with the service account.
