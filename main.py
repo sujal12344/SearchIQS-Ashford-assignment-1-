@@ -100,8 +100,15 @@ def main(argv=None) -> int:
     }
     try:
         url = export_to_sheet(records, COLUMNS, run_info, sheet_id=args.sheet_id)
+    except PermissionError:
+        log.error(
+            "Google Sheets export failed: PermissionError (share the sheet with your service account email as Editor). "
+            "CSV backup is at %s",
+            csv_path,
+        )
+        return 2
     except Exception as exc:  # noqa: BLE001
-        log.error("Google Sheets export failed: %s (CSV backup is at %s)", exc, csv_path)
+        log.error("Google Sheets export failed: %s: %s (CSV backup is at %s)", type(exc).__name__, exc, csv_path)
         return 2
     print(f"\nGoogle Sheet: {url}")
     return 0
