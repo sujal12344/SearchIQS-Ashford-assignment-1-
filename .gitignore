@@ -3,9 +3,10 @@
 service_account*.json
 *credentials*.json
 
-# local output / debug dumps
+# local output / debug dumps / runtime schedules
 debug/
 output/
+schedules.json
 
 # python
 __pycache__/

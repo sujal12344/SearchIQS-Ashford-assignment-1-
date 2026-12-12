@@ -45,6 +45,26 @@ python main.py --days 30 --proxy http://user:pass@us-proxy:8080
 
 Output: the Google Sheet URL is printed at the end; a CSV copy is saved in `output/`.
 
+### Web Control UI & Scheduler
+
+```bash
+uvicorn app:app --host 0.0.0.0 --port 8000
+```
+
+Open <http://localhost:8000> to:
+- Trigger manual test runs (`Look-back Days`, `Max Pages`, optional `CF_CLEARANCE` override) and view live logs.
+- Create customizable schedules (once, periodic interval, daily, twice daily, weekly, monthly, or custom cron) with pause/resume/delete controls.
+
+### Deploying (Render / Railway / US VPS)
+
+1. Push the repo to GitHub (`.env` and `service_account.json` are git-ignored—never commit them).
+2. On your host, set these **Environment Variables**:
+   - `GOOGLE_SERVICE_ACCOUNT_JSON` = full JSON contents of `service_account.json`
+   - `SHEET_ID` = your Google Sheet ID
+   - `PROXY_URL` = US proxy URL (if the host's IP is non-US or blocked)
+   - `CF_CLEARANCE` & `USER_AGENT` = only if Cloudflare challenges that host's exit IP
+3. Start command (also in `Procfile`): `uvicorn app:app --host 0.0.0.0 --port $PORT`
+
 | Option / env | Meaning |
 |---|---|
 | `--days` | look-back window, default 80 (`From Date = today - days`) |

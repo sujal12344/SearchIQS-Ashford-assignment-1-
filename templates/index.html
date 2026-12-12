@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SearchIQS Ashford CT – Scraper Control</title>
+  <style>
+    :root {
+      --bg: #f4f6f5;
+      --card: #ffffff;
+      --text: #18221d;
+      --muted: #5b6b62;
+      --border: #dce4df;
+      --accent: #1e4d3b;
+      --accent-hover: #163a2c;
+      --ok-bg: #e7f5ee;
+      --ok-fg: #146c43;
+      --warn-bg: #fff4e5;
+      --warn-fg: #995400;
+      --err-bg: #fdecec;
+      --err-fg: #b02a37;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 24px 16px 48px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+      gap: 12px; margin-bottom: 18px;
+    }
+    h1 { margin: 0; font-size: 1.35rem; color: var(--accent); }
+    .sub { color: var(--muted); font-size: 0.9rem; margin-top: 2px; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge {
+      font-size: 0.78rem; padding: 4px 10px; border-radius: 999px;
+      border: 1px solid var(--border); background: var(--card); color: var(--muted);
+    }
+    .badge.ok { background: var(--ok-bg); color: var(--ok-fg); border-color: #b7e1cd; }
+    .badge.warn { background: var(--warn-bg); color: var(--warn-fg); border-color: #f5d4a6; }
+    .badge.err { background: var(--err-bg); color: var(--err-fg); border-color: #f5c2c7; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 10px;
+      padding: 18px; box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+    }
+    .card h2 { margin: 0 0 12px; font-size: 1.05rem; }
+    .full { grid-column: 1 / -1; }
+    label { display: block; font-size: 0.83rem; font-weight: 600; margin-bottom: 4px; color: var(--muted); }
+    input, select {
+      width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px;
+      font-size: 0.92rem; background: #fff; color: var(--text);
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .field { margin-bottom: 10px; }
+    .check { display: flex; align-items: center; gap: 8px; font-size: 0.88rem; margin: 10px 0; }
+    .check input { width: auto; }
+    button {
+      background: var(--accent); color: #fff; border: 0; border-radius: 6px;
+      padding: 9px 14px; font-size: 0.9rem; font-weight: 600; cursor: pointer;
+    }
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.sec { background: #eef2ef; color: var(--text); }
+    button.sec:hover { background: #dfe6e1; }
+    button.danger { background: var(--err-bg); color: var(--err-fg); }
+    button.danger:hover { background: #fad5d8; }
+    .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; margin-top: 10px; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
+    pre {
+      background: #111814; color: #d8e6de; padding: 12px; border-radius: 8px;
+      font-size: 0.8rem; max-height: 280px; overflow: auto; margin: 8px 0 0;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .stats { display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.88rem; margin-bottom: 8px; }
+    .stats div strong { color: var(--accent); }
+    .hidden { display: none; }
+    details summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+    .steps { margin: 8px 0 0; padding-left: 18px; font-size: 0.88rem; color: var(--muted); }
+    a { color: var(--accent); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>SearchIQS Ashford CT – Land Records Control</h1>
+        <div class="sub">Pure HTTP ASP.NET WebForms scraper &bull; Dynamic 80-day window &bull; Google Sheets export</div>
+      </div>
+      <div class="badges" id="envBadges"></div>
+    </header>
+
+    <div class="card full" style="margin-bottom: 16px;">
+      <details>
+        <summary>How this scraper works (for reviewers &amp; operators)</summary>
+        <ol class="steps">
+          <li><strong>Guest Session:</strong> Sends HTTP <code>GET /CTASH/</code> and <code>POST __EVENTTARGET=btnGuestLogin</code> with hidden <code>__VIEWSTATE</code> fields (no browser automation).</li>
+          <li><strong>Document Filter:</strong> Auto-posts back <code>cboDocGroup = LAND RECORDS</code>.</li>
+          <li><strong>Dynamic Date Range:</strong> Computes <code>From Date = today - N days</code> and <code>To Date = today</code> at runtime, then submits the search.</li>
+          <li><strong>Pagination &amp; Export:</strong> Walks every <code>Page$N</code> postback, saves a CSV in <code>output/</code>, and appends only <strong>new (non-duplicate)</strong> rows to the read-only-shareable Google Sheet.</li>
+        </ol>
+      </details>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>Run / Test Now</h2>
+        <form id="runForm">
+          <div class="row">
+            <div>
+              <label for="runDays">Look-back Days</label>
+              <input id="runDays" type="number" min="1" max="3650" value="80" />
+            </div>
+            <div>
+              <label for="runMaxPages">Max Pages (use 2 to quick-test)</label>
+              <input id="runMaxPages" type="number" min="1" max="2000" value="500" />
+            </div>
+          </div>
+          <div class="field">
+            <label for="runCf">Optional CF_CLEARANCE override (leave blank to use .env)</label>
+            <input id="runCf" type="text" placeholder="Paste fresh cf_clearance if 403 occurs" />
+          </div>
+          <label class="check">
+            <input id="runNoSheet" type="checkbox" /> Skip Google Sheet export (CSV only)
+          </label>
+          <button id="runBtn" type="submit">Run Scraper Now</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Add Custom Schedule</h2>
+        <form id="schedForm">
+          <div class="row">
+            <div>
+              <label for="schedName">Schedule Name</label>
+              <input id="schedName" type="text" value="Auto Scrape" required />
+            </div>
+            <div>
+              <label for="schedTz">Timezone</label>
+              <select id="schedTz">
+                <option value="America/New_York">America/New_York (ET)</option>
+                <option value="UTC">UTC</option>
+                <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
+                <option value="America/Chicago">America/Chicago (CT)</option>
+                <option value="America/Los_Angeles">America/Los_Angeles (PT)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="row">
+            <div>
+              <label for="schedMode">Frequency</label>
+              <select id="schedMode">
+                <option value="daily">Daily (exact time)</option>
+                <option value="twice_daily">Twice a day (two exact times)</option>
+                <option value="interval">Periodically (every N min/hr)</option>
+                <option value="weekly">Weekly (day + exact time)</option>
+                <option value="monthly">Monthly (date + exact time)</option>
+                <option value="once">Single time (one-off)</option>
+                <option value="cron">Custom Cron (5-field)</option>
+              </select>
+            </div>
+            <div>
+              <label for="schedDays">Look-back Days</label>
+              <input id="schedDays" type="number" min="1" max="3650" value="80" />
+            </div>
+          </div>
+
+          <div id="optOnce" class="field hidden">
+            <label for="schedRunAt">Exact Date &amp; Time</label>
+            <input id="schedRunAt" type="datetime-local" />
+          </div>
+
+          <div id="optInterval" class="row hidden">
+            <div>
+              <label for="schedIntVal">Every</label>
+              <input id="schedIntVal" type="number" min="1" max="10080" value="6" />
+            </div>
+            <div>
+              <label for="schedIntUnit">Unit</label>
+              <select id="schedIntUnit">
+                <option value="hours">Hours</option>
+                <option value="minutes">Minutes</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="optTime1" class="row">
+            <div>
+              <label for="schedTime1">Time (HH:MM)</label>
+              <input id="schedTime1" type="time" value="08:00" />
+            </div>
+            <div id="optTime2" class="hidden">
+              <label for="schedTime2">Second Time (HH:MM)</label>
+              <input id="schedTime2" type="time" value="20:00" />
+            </div>
+            <div id="optDow" class="hidden">
+              <label for="schedDow">Day of Week</label>
+              <select id="schedDow">
+                <option value="mon">Monday</option>
+                <option value="tue">Tuesday</option>
+                <option value="wed">Wednesday</option>
+                <option value="thu">Thursday</option>
+                <option value="fri">Friday</option>
+                <option value="sat">Saturday</option>
+                <option value="sun">Sunday</option>
+              </select>
+            </div>
+            <div id="optDom" class="hidden">
+              <label for="schedDom">Day of Month (1–28)</label>
+              <input id="schedDom" type="number" min="1" max="28" value="1" />
+            </div>
+          </div>
+
+          <div id="optCron" class="field hidden">
+            <label for="schedCron">Cron Expression (min hour dom mon dow)</label>
+            <input id="schedCron" type="text" placeholder="0 8,20 * * *" />
+          </div>
+
+          <button type="submit">Save Schedule</button>
+        </form>
+      </div>
+
+      <div class="card full">
+        <h2>Active Schedules</h2>
+        <div id="schedEmpty" class="sub">No schedules configured yet. Add one above to run automatically.</div>
+        <table id="schedTable" class="hidden">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Schedule</th>
+              <th>Next Run</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="schedBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card full">
+        <h2>Run Status &amp; Live Logs</h2>
+        <div class="stats" id="runStats"></div>
+        <div id="sheetLinkWrap" style="margin-bottom: 6px;"></div>
+        <pre id="logBox">Loading...</pre>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const modeEl = document.getElementById("schedMode");
+    function updateModeFields() {
+      const m = modeEl.value;
+      document.getElementById("optOnce").classList.toggle("hidden", m !== "once");
+      document.getElementById("optInterval").classList.toggle("hidden", m !== "interval");
+      document.getElementById("optCron").classList.toggle("hidden", m !== "cron");
+      document.getElementById("optTime1").classList.toggle("hidden", ["once", "interval", "cron"].includes(m));
+      document.getElementById("optTime2").classList.toggle("hidden", m !== "twice_daily");
+      document.getElementById("optDow").classList.toggle("hidden", m !== "weekly");
+      document.getElementById("optDom").classList.toggle("hidden", m !== "monthly");
+    }
+    modeEl.addEventListener("change", updateModeFields);
+    updateModeFields();
+
+    async function refreshStatus() {
+      const res = await fetch("/api/status");
+      const data = await res.json();
+
+      const env = data.env;
+      document.getElementById("envBadges").innerHTML = [
+        `<span class="badge ${env.google_creds_configured ? "ok" : "err"}">Google Key: ${env.google_creds_configured ? "Ready" : "Missing"}</span>`,
+        `<span class="badge ${env.sheet_id_configured ? "ok" : "warn"}">Sheet ID: ${env.sheet_id_configured ? "Configured" : "New per run"}</span>`,
+        `<span class="badge ${env.proxy_configured ? "ok" : "warn"}">Proxy: ${env.proxy_configured ? "Set" : "Direct / VPN"}</span>`,
+        `<span class="badge ${env.cf_clearance_configured ? "ok" : "warn"}">CF Token: ${env.cf_clearance_configured ? "Set" : "None"}</span>`,
+      ].join("");
+
+      const r = data.run;
+      document.getElementById("runBtn").disabled = r.running;
+      document.getElementById("runBtn").textContent = r.running ? "Running..." : "Run Scraper Now";
+
+      document.getElementById("runStats").innerHTML = [
+        `<div>Status: <strong>${r.status.toUpperCase()}</strong></div>`,
+        r.last_trigger ? `<div>Trigger: <strong>${r.last_trigger}</strong></div>` : "",
+        r.last_rows !== null ? `<div>Last Rows: <strong>${r.last_rows}</strong></div>` : "",
+        r.last_finished_at ? `<div>Last Finished: <strong>${r.last_finished_at}</strong></div>` : "",
+        r.last_error ? `<div style="color:var(--err-fg)">Error: <strong>${r.last_error}</strong></div>` : "",
+      ].join("");
+
+      document.getElementById("sheetLinkWrap").innerHTML = r.last_sheet_url
+        ? `Google Sheet (read-only link): <a href="${r.last_sheet_url}" target="_blank" rel="noopener">${r.last_sheet_url}</a>`
+        : "";
+
+      const logBox = document.getElementById("logBox");
+      logBox.textContent = data.logs.length ? data.logs.join("\n") : "No logs yet.";
+      logBox.scrollTop = logBox.scrollHeight;
+
+      const hasSched = data.schedules.length > 0;
+      document.getElementById("schedEmpty").classList.toggle("hidden", hasSched);
+      document.getElementById("schedTable").classList.toggle("hidden", !hasSched);
+      document.getElementById("schedBody").innerHTML = data.schedules.map(s => `
+        <tr>
+          <td><strong>${s.name}</strong></td>
+          <td>${s.summary}</td>
+          <td>${s.next_run ? new Date(s.next_run).toLocaleString() : "—"}</td>
+          <td><span class="badge ${s.paused ? "warn" : "ok"}">${s.paused ? "Paused" : "Active"}</span></td>
+          <td>
+            <button class="sec btn-sm" onclick="toggleSched('${s.id}')">${s.paused ? "Resume" : "Pause"}</button>
+            <button class="danger btn-sm" onclick="delSched('${s.id}')">Delete</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    document.getElementById("runForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const body = {
+        days: Number(document.getElementById("runDays").value),
+        max_pages: Number(document.getElementById("runMaxPages").value),
+        no_sheet: document.getElementById("runNoSheet").checked,
+        cf_clearance: document.getElementById("runCf").value || null,
+      };
+      const res = await fetch("/api/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) alert((await res.json()).detail || "Failed to start");
+      refreshStatus();
+    });
+
+    document.getElementById("schedForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const body = {
+        name: document.getElementById("schedName").value,
+        mode: modeEl.value,
+        timezone: document.getElementById("schedTz").value,
+        run_at: document.getElementById("schedRunAt").value || null,
+        interval_value: Number(document.getElementById("schedIntVal").value),
+        interval_unit: document.getElementById("schedIntUnit").value,
+        time1: document.getElementById("schedTime1").value,
+        time2: document.getElementById("schedTime2").value,
+        day_of_week: document.getElementById("schedDow").value,
+        day_of_month: Number(document.getElementById("schedDom").value),
+        cron_expr: document.getElementById("schedCron").value || null,
+        days: Number(document.getElementById("schedDays").value),
+      };
+      const res = await fetch("/api/schedules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) alert((await res.json()).detail || "Invalid schedule");
+      refreshStatus();
+    });
+
+    async function toggleSched(id) {
+      await fetch(`/api/schedules/${id}/toggle`, { method: "POST" });
+      refreshStatus();
+    }
+    async function delSched(id) {
+      await fetch(`/api/schedules/${id}`, { method: "DELETE" });
+      refreshStatus();
+    }
+
+    refreshStatus();
+    setInterval(refreshStatus, 2000);
+  </script>
+</body>
+</html>
