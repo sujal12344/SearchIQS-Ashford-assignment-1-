@@ -1,0 +1,14 @@
+# secrets - never commit
+.env
+service_account*.json
+*credentials*.json
+
+# local output / debug dumps
+debug/
+output/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
