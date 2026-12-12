@@ -289,6 +289,11 @@ def health() -> Dict[str, bool]:
     return {"ok": True}
 
 
+@app.get("/favicon.ico", status_code=204)
+def favicon() -> None:
+    return None
+
+
 @app.get("/api/status")
 def get_status() -> Dict[str, Any]:
     saved = _load_saved_schedules()
