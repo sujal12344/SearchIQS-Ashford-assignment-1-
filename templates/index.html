@@ -6,6 +6,8 @@
   <title>SearchIQS Ashford CT – Scraper Control</title>
   <style>
     :root {
+      color-scheme: light;
+      accent-color: #1e4d3b;
       --bg: #f4f6f5;
       --card: #ffffff;
       --text: #18221d;
@@ -27,8 +29,12 @@
       --err-border: #f5c2c7;
       --term-bg: #111814;
       --term-fg: #d8e6de;
+      --scroll-track: #e9eeeb;
+      --scroll-thumb: #b9c7bf;
     }
     html.dark {
+      color-scheme: dark;
+      accent-color: #2c7a5b;
       --bg: #0d1310;
       --card: #151d19;
       --text: #e6efe9;
@@ -50,7 +56,13 @@
       --err-border: #63282e;
       --term-bg: #090d0b;
       --term-fg: #cfe3d8;
+      --scroll-track: #101713;
+      --scroll-thumb: #2b3c33;
     }
+    ::-webkit-scrollbar { width: 9px; height: 9px; }
+    ::-webkit-scrollbar-track { background: var(--scroll-track); }
+    ::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
     * { box-sizing: border-box; }
     body {
       margin: 0;
@@ -90,6 +102,9 @@
     input, select {
       width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px;
       font-size: 0.92rem; background: var(--input-bg); color: var(--text);
+    }
+    input:focus, select:focus {
+      outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px rgba(44, 122, 91, 0.25);
     }
     .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
     .field { margin-bottom: 10px; }
@@ -315,7 +330,10 @@
       <div class="card full">
         <div class="card-head">
           <h2>Latest Records Preview</h2>
-          <span id="previewMeta" class="sub"></span>
+          <div class="btn-row">
+            <input id="previewFilter" type="text" placeholder="Filter preview..." style="width: 210px; padding: 5px 10px; font-size: 0.84rem;" />
+            <span id="previewMeta" class="sub"></span>
+          </div>
         </div>
         <div id="previewEmpty" class="sub">No CSV records yet. Run the scraper above to preview data.</div>
         <div class="table-wrap">
@@ -367,25 +385,35 @@
       }
     }
 
-    async function loadPreview() {
-      const res = await fetch("/api/preview?limit=10");
-      const p = await res.json();
-      const hasRows = p.rows && p.rows.length > 0;
+    let previewData = { columns: [], rows: [], filename: null, total: 0 };
+    function renderPreview() {
+      const q = (document.getElementById("previewFilter").value || "").trim().toLowerCase();
+      const rows = q
+        ? previewData.rows.filter(r => previewData.columns.some(c => (r[c] || "").toLowerCase().includes(q)))
+        : previewData.rows;
+      const hasRows = previewData.rows.length > 0;
       document.getElementById("previewEmpty").classList.toggle("hidden", hasRows);
       document.getElementById("previewTable").classList.toggle("hidden", !hasRows);
-      document.getElementById("downloadCsvBtn").classList.toggle("hidden", !p.filename);
-      document.getElementById("previewMeta").textContent = p.filename
-        ? `${p.filename} (showing ${p.rows.length} of ${p.total} rows)`
+      document.getElementById("downloadCsvBtn").classList.toggle("hidden", !previewData.filename);
+      document.getElementById("previewMeta").textContent = previewData.filename
+        ? `${previewData.filename} (showing ${rows.length} of ${previewData.total} rows)`
         : "";
       if (!hasRows) return;
       document.getElementById("previewHead").innerHTML =
-        `<tr>${p.columns.map(c => `<th>${c}</th>`).join("")}</tr>`;
-      document.getElementById("previewBody").innerHTML = p.rows
-        .map(r => `<tr>${p.columns.map(c => {
+        `<tr>${previewData.columns.map(c => `<th>${c}</th>`).join("")}</tr>`;
+      document.getElementById("previewBody").innerHTML = rows
+        .map(r => `<tr>${previewData.columns.map(c => {
           const nowrap = (c === "Book-Page" || c === "Date") ? ' style="white-space:nowrap"' : "";
           return `<td${nowrap}>${(r[c] || "").replace(/</g, "&lt;")}</td>`;
         }).join("")}</tr>`)
         .join("");
+    }
+    document.getElementById("previewFilter").addEventListener("input", renderPreview);
+
+    async function loadPreview() {
+      const res = await fetch("/api/preview?limit=25");
+      previewData = await res.json();
+      renderPreview();
     }
 
     let currentSheetUrl = "";
