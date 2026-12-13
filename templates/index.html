@@ -381,7 +381,10 @@
       document.getElementById("previewHead").innerHTML =
         `<tr>${p.columns.map(c => `<th>${c}</th>`).join("")}</tr>`;
       document.getElementById("previewBody").innerHTML = p.rows
-        .map(r => `<tr>${p.columns.map(c => `<td>${(r[c] || "").replace(/</g, "&lt;")}</td>`).join("")}</tr>`)
+        .map(r => `<tr>${p.columns.map(c => {
+          const nowrap = (c === "Book-Page" || c === "Date") ? ' style="white-space:nowrap"' : "";
+          return `<td${nowrap}>${(r[c] || "").replace(/</g, "&lt;")}</td>`;
+        }).join("")}</tr>`)
         .join("");
     }
 

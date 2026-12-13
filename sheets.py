@@ -121,6 +121,18 @@ def _style_worksheet(
         },
     ])
 
+    # Ensure key columns (especially Date / Book-Page) never wrap mid-value after auto-resize
+    if num_cols == 8:
+        min_widths = [220, 220, 150, 110, 110, 260, 190, 140]
+        for idx, px in enumerate(min_widths):
+            requests.append({
+                "updateDimensionProperties": {
+                    "range": {"sheetId": sheet_id, "dimension": "COLUMNS", "startIndex": idx, "endIndex": idx + 1},
+                    "properties": {"pixelSize": px},
+                    "fields": "pixelSize",
+                }
+            })
+
     if add_filter:
         requests.append({
             "setBasicFilter": {
