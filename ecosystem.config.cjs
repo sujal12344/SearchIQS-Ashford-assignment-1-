@@ -1,3 +1,5 @@
+const path = require("path");
+
 module.exports = {
   apps: [
     {
@@ -10,8 +12,8 @@ module.exports = {
     },
     {
       name: "searchiqs-ngrok",
-      script: "ngrok",
-      args: "http 8000",
+      script: path.join(process.env.LOCALAPPDATA || "", "ngrok", "ngrok.exe"),
+      args: "http 8000 --log=stdout",
       interpreter: "none",
       autorestart: true,
       watch: false,
