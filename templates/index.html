@@ -63,6 +63,7 @@
     ::-webkit-scrollbar-track { background: var(--scroll-track); }
     ::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 999px; }
     ::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+    ::selection { background: var(--accent); color: #fff; }
     * { box-sizing: border-box; }
     body {
       margin: 0;
@@ -261,7 +262,7 @@
             <button type="button" class="pill" data-once="1">One-Time</button>
           </div>
 
-          <div class="row">
+          <div class="field">
             <div id="cronWrap">
               <label for="schedCron">Cron Expression (5-field)</label>
               <input id="schedCron" type="text" value="0 8 * * *" style="font-family: ui-monospace, monospace;" placeholder="* * * * *" />
@@ -272,10 +273,6 @@
             <div id="onceWrap" class="hidden">
               <label for="schedRunAt">Exact Date &amp; Time</label>
               <input id="schedRunAt" type="datetime-local" />
-            </div>
-            <div>
-              <label for="schedDays">Look-back Days</label>
-              <input id="schedDays" type="number" min="1" max="3650" value="80" />
             </div>
           </div>
 
@@ -556,7 +553,7 @@
         timezone: document.getElementById("schedTz").value.trim() || "UTC",
         cron_expr: isOneTime ? null : (cronInput.value.trim() || null),
         run_at: isOneTime ? (document.getElementById("schedRunAt").value || null) : null,
-        days: Number(document.getElementById("schedDays").value),
+        days: Number(document.getElementById("runDays").value) || 80,
       };
       const res = await fetch("/api/schedules", {
         method: "POST",
