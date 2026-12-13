@@ -143,7 +143,25 @@
     .pill:hover { background: var(--sec-hover); }
     .pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
     .cron-hint { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 6px; text-align: center; }
-    .cron-hint span { font-size: 0.72rem; color: var(--muted); background: var(--sec-bg); padding: 3px 4px; border-radius: 4px; }
+    .cron-hint span { font-size: 0.72rem; color: var(--muted); background: var(--sec-bg); padding: 3px 4px; border-radius: 4px; white-space: nowrap; }
+    .tz-wrap { position: relative; }
+    .tz-btn {
+      width: 100%; display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px;
+      font-size: 0.92rem; font-weight: 400; background: var(--input-bg); color: var(--text);
+    }
+    .tz-btn:hover { background: var(--input-bg); border-color: var(--accent); }
+    .tz-menu {
+      position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 30;
+      background: var(--card); border: 1px solid var(--border); border-radius: 8px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.22); max-height: 210px; overflow-y: auto; padding: 4px;
+    }
+    .tz-opt {
+      width: 100%; text-align: left; background: transparent; color: var(--text);
+      font-weight: 500; font-size: 0.86rem; padding: 7px 10px; border-radius: 5px;
+    }
+    .tz-opt:hover { background: var(--sec-bg); }
+    .tz-opt.active { background: var(--accent); color: #fff; }
     .toast { font-size: 0.84rem; margin-left: 10px; color: var(--ok-fg); }
     .toast.err { color: var(--err-fg); }
     .hidden { display: none; }
@@ -220,15 +238,15 @@
               <input id="schedName" type="text" value="Auto Scrape" required />
             </div>
             <div>
-              <label for="schedTz">Timezone</label>
-              <input id="schedTz" list="tzList" value="UTC" required />
-              <datalist id="tzList">
-                <option value="Asia/Kolkata"></option>
-                <option value="America/New_York"></option>
-                <option value="America/Chicago"></option>
-                <option value="America/Los_Angeles"></option>
-                <option value="UTC"></option>
-              </datalist>
+              <label>Timezone</label>
+              <div class="tz-wrap" id="tzPicker">
+                <button type="button" class="tz-btn" id="tzBtn">
+                  <span id="tzLabel">UTC</span>
+                  <span style="opacity:0.6; font-size:0.75rem;">&#9662;</span>
+                </button>
+                <div class="tz-menu hidden" id="tzMenu"></div>
+              </div>
+              <input id="schedTz" type="hidden" value="UTC" />
             </div>
           </div>
 
@@ -248,7 +266,7 @@
               <label for="schedCron">Cron Expression (5-field)</label>
               <input id="schedCron" type="text" value="0 8 * * *" style="font-family: ui-monospace, monospace;" placeholder="* * * * *" />
               <div class="cron-hint">
-                <span>min (0-59)</span><span>hour (0-23)</span><span>day (1-31)</span><span>mon (1-12)</span><span>dow (0-6)</span>
+                <span>min</span><span>hour</span><span>day</span><span>month</span><span>dow</span>
               </div>
             </div>
             <div id="onceWrap" class="hidden">
@@ -333,9 +351,41 @@
     });
     syncThemeLabel();
 
-    try {
-      document.getElementById("schedTz").value = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-    } catch (_) {}
+    const TZ_LIST = [
+      "Asia/Kolkata",
+      "America/New_York",
+      "America/Chicago",
+      "America/Los_Angeles",
+      "Europe/London",
+      "UTC",
+    ];
+    let browserTz = "UTC";
+    try { browserTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (_) {}
+    if (!TZ_LIST.includes(browserTz)) TZ_LIST.unshift(browserTz);
+
+    const tzInput = document.getElementById("schedTz");
+    const tzBtn = document.getElementById("tzBtn");
+    const tzLabel = document.getElementById("tzLabel");
+    const tzMenu = document.getElementById("tzMenu");
+
+    function setTimezone(tz) {
+      tzInput.value = tz;
+      tzLabel.textContent = tz;
+      tzMenu.querySelectorAll(".tz-opt").forEach(o => o.classList.toggle("active", o.dataset.tz === tz));
+    }
+    tzMenu.innerHTML = TZ_LIST.map(tz => `<button type="button" class="tz-opt" data-tz="${tz}">${tz}</button>`).join("");
+    tzMenu.querySelectorAll(".tz-opt").forEach(opt => {
+      opt.addEventListener("click", () => {
+        setTimezone(opt.dataset.tz);
+        tzMenu.classList.add("hidden");
+      });
+    });
+    tzBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      tzMenu.classList.toggle("hidden");
+    });
+    document.addEventListener("click", () => tzMenu.classList.add("hidden"));
+    setTimezone(browserTz);
 
     let isOneTime = false;
     const pills = document.querySelectorAll("#presetPills .pill");
