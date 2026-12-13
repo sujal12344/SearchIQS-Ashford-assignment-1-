@@ -101,7 +101,7 @@ def execute_scrape(
         last_trigger=trigger,
     )
     try:
-        load_dotenv(override=False)
+        load_dotenv(override=True)
         date_to = date.today()
         date_from = date_to - timedelta(days=days)
         log.info("[%s] Date range: %s -> %s (%d days)", trigger, date_from.strftime("%m/%d/%Y"), date_to.strftime("%m/%d/%Y"), days)
