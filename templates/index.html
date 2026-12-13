@@ -143,8 +143,15 @@
     }
     .pill:hover { background: var(--sec-hover); }
     .pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
-    .cron-hint { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 6px; text-align: center; }
-    .cron-hint span { font-size: 0.72rem; color: var(--muted); background: var(--sec-bg); padding: 3px 4px; border-radius: 4px; white-space: nowrap; }
+    .cron-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .cron-cell input { text-align: center; font-family: ui-monospace, monospace; font-weight: 600; padding: 8px 4px; }
+    .cron-cell span { display: block; text-align: center; font-size: 0.72rem; color: var(--muted); background: var(--sec-bg); padding: 3px 4px; border-radius: 4px; margin-top: 5px; white-space: nowrap; }
+    .info-box {
+      margin-top: 14px; padding: 11px 13px; border-radius: 8px;
+      background: var(--sec-bg); border: 1px solid var(--border);
+      font-size: 0.83rem; color: var(--muted); display: grid; gap: 5px;
+    }
+    .info-box strong { color: var(--text); }
     .tz-wrap { position: relative; }
     .tz-btn {
       width: 100%; display: flex; justify-content: space-between; align-items: center;
@@ -227,6 +234,7 @@
             <button id="runBtn" type="submit">Run Scraper Now</button>
             <button id="quickTestBtn" class="sec" type="button">Quick Test (2 pages, CSV only)</button>
           </div>
+          <div class="info-box" id="runWindowInfo"></div>
         </form>
       </div>
 
@@ -264,10 +272,13 @@
 
           <div class="field">
             <div id="cronWrap">
-              <label for="schedCron">Cron Expression (5-field)</label>
-              <input id="schedCron" type="text" value="0 8 * * *" style="font-family: ui-monospace, monospace;" placeholder="* * * * *" />
-              <div class="cron-hint">
-                <span>min</span><span>hour</span><span>day</span><span>month</span><span>dow</span>
+              <label>Cron Expression (5-field)</label>
+              <div class="cron-grid">
+                <div class="cron-cell"><input id="cMin" type="text" value="0" aria-label="Minute" /><span>min</span></div>
+                <div class="cron-cell"><input id="cHour" type="text" value="8" aria-label="Hour" /><span>hour</span></div>
+                <div class="cron-cell"><input id="cDom" type="text" value="*" aria-label="Day of month" /><span>day</span></div>
+                <div class="cron-cell"><input id="cMon" type="text" value="*" aria-label="Month" /><span>month</span></div>
+                <div class="cron-cell"><input id="cDow" type="text" value="*" aria-label="Day of week" /><span>dow</span></div>
               </div>
             </div>
             <div id="onceWrap" class="hidden">
@@ -384,9 +395,31 @@
     document.addEventListener("click", () => tzMenu.classList.add("hidden"));
     setTimezone(browserTz);
 
+    function updateWindowInfo() {
+      const days = Math.max(1, Number(document.getElementById("runDays").value) || 80);
+      const to = new Date();
+      const from = new Date(to.getTime() - days * 86400000);
+      const fmt = d => `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}/${d.getFullYear()}`;
+      document.getElementById("runWindowInfo").innerHTML = `
+        <div><strong>Calculated Window:</strong> ${fmt(from)} &rarr; ${fmt(to)} (${days} days)</div>
+        <div><strong>Target:</strong> SearchIQS Ashford, CT &bull; <code>LAND RECORDS</code></div>
+        <div><strong>Export:</strong> Deduplicated append to Google Sheet + CSV backup</div>
+      `;
+    }
+    document.getElementById("runDays").addEventListener("input", updateWindowInfo);
+    updateWindowInfo();
+
     let isOneTime = false;
     const pills = document.querySelectorAll("#presetPills .pill");
-    const cronInput = document.getElementById("schedCron");
+    const cronIds = ["cMin", "cHour", "cDom", "cMon", "cDow"];
+    const cronFields = cronIds.map(id => document.getElementById(id));
+    function getCronExpr() {
+      return cronFields.map(el => el.value.trim() || "*").join(" ");
+    }
+    function setCronExpr(expr) {
+      const parts = expr.trim().split(/\s+/);
+      cronFields.forEach((el, i) => { el.value = parts[i] || "*"; });
+    }
     pills.forEach(btn => {
       btn.addEventListener("click", () => {
         pills.forEach(p => p.classList.remove("active"));
@@ -394,11 +427,14 @@
         isOneTime = Boolean(btn.dataset.once);
         document.getElementById("cronWrap").classList.toggle("hidden", isOneTime);
         document.getElementById("onceWrap").classList.toggle("hidden", !isOneTime);
-        if (!isOneTime && btn.dataset.cron) cronInput.value = btn.dataset.cron;
+        if (!isOneTime && btn.dataset.cron) setCronExpr(btn.dataset.cron);
       });
     });
-    cronInput.addEventListener("input", () => {
-      pills.forEach(p => p.classList.toggle("active", p.dataset.cron === cronInput.value.trim()));
+    cronFields.forEach(el => {
+      el.addEventListener("input", () => {
+        const cur = getCronExpr();
+        pills.forEach(p => p.classList.toggle("active", p.dataset.cron === cur));
+      });
     });
 
     let pollTimer = null;
@@ -551,7 +587,7 @@
       const body = {
         name: document.getElementById("schedName").value,
         timezone: document.getElementById("schedTz").value.trim() || "UTC",
-        cron_expr: isOneTime ? null : (cronInput.value.trim() || null),
+        cron_expr: isOneTime ? null : getCronExpr(),
         run_at: isOneTime ? (document.getElementById("schedRunAt").value || null) : null,
         days: Number(document.getElementById("runDays").value) || 80,
       };
