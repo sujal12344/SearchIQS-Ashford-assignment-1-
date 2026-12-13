@@ -17,7 +17,6 @@ from zoneinfo import ZoneInfo
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.date import DateTrigger
-from apscheduler.triggers.interval import IntervalTrigger
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
@@ -166,65 +165,25 @@ class RunRequest(BaseModel):
 
 
 class ScheduleRequest(BaseModel):
-    name: str = Field(default="Scheduled Scrape", min_length=1, max_length=80)
-    mode: str = Field(pattern="^(once|interval|daily|twice_daily|weekly|monthly|cron)$")
-    timezone: str = "America/New_York"
-    run_at: Optional[str] = None          # ISO datetime for "once"
-    interval_value: int = Field(default=6, ge=1, le=10080)
-    interval_unit: str = Field(default="hours", pattern="^(minutes|hours)$")
-    time1: str = "08:00"                  # HH:MM
-    time2: str = "20:00"                  # HH:MM (for twice_daily)
-    day_of_week: str = "mon"              # mon..sun (for weekly)
-    day_of_month: int = Field(default=1, ge=1, le=28)
-    cron_expr: Optional[str] = None       # 5-field cron (for cron)
+    name: str = Field(default="Auto Scrape", min_length=1, max_length=80)
+    cron_expr: Optional[str] = None       # 5-field cron: "* * * * *" (like node-cron)
+    run_at: Optional[str] = None          # ISO datetime for a single one-off run
+    timezone: str = "UTC"
     days: int = Field(default=80, ge=1, le=3650)
     max_pages: int = Field(default=500, ge=1, le=2000)
     no_sheet: bool = False
 
 
-def _parse_hhmm(val: str) -> tuple[int, int]:
-    parts = val.strip().split(":")
-    if len(parts) != 2:
-        raise ValueError(f"Invalid time '{val}', expected HH:MM")
-    h, m = int(parts[0]), int(parts[1])
-    if not (0 <= h <= 23 and 0 <= m <= 59):
-        raise ValueError(f"Time out of range: '{val}'")
-    return h, m
-
-
-def _build_triggers(req: ScheduleRequest) -> List[Any]:
+def _build_trigger(req: ScheduleRequest) -> Any:
     tz = ZoneInfo(req.timezone)
-    if req.mode == "once":
-        if not req.run_at:
-            raise ValueError("run_at is required for 'once' mode")
+    if req.run_at:
         dt = datetime.fromisoformat(req.run_at)
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=tz)
-        return [DateTrigger(run_date=dt)]
-    if req.mode == "interval":
-        kw = {req.interval_unit: req.interval_value}
-        return [IntervalTrigger(**kw, timezone=tz)]
-    if req.mode == "daily":
-        h, m = _parse_hhmm(req.time1)
-        return [CronTrigger(hour=h, minute=m, timezone=tz)]
-    if req.mode == "twice_daily":
-        h1, m1 = _parse_hhmm(req.time1)
-        h2, m2 = _parse_hhmm(req.time2)
-        return [
-            CronTrigger(hour=h1, minute=m1, timezone=tz),
-            CronTrigger(hour=h2, minute=m2, timezone=tz),
-        ]
-    if req.mode == "weekly":
-        h, m = _parse_hhmm(req.time1)
-        return [CronTrigger(day_of_week=req.day_of_week, hour=h, minute=m, timezone=tz)]
-    if req.mode == "monthly":
-        h, m = _parse_hhmm(req.time1)
-        return [CronTrigger(day=req.day_of_month, hour=h, minute=m, timezone=tz)]
-    if req.mode == "cron":
-        if not req.cron_expr:
-            raise ValueError("cron_expr is required for 'cron' mode")
-        return [CronTrigger.from_crontab(req.cron_expr.strip(), timezone=tz)]
-    raise ValueError(f"Unsupported mode: {req.mode}")
+        return DateTrigger(run_date=dt)
+    if req.cron_expr:
+        return CronTrigger.from_crontab(req.cron_expr.strip(), timezone=tz)
+    raise ValueError("Provide either a 5-field cron_expr (e.g. '0 8 * * *') or a one-time run_at.")
 
 
 def _load_saved_schedules() -> Dict[str, dict]:
@@ -242,23 +201,22 @@ def _save_schedules(data: Dict[str, dict]) -> None:
 
 def _register_schedule(sched_id: str, cfg: dict) -> None:
     req = ScheduleRequest(**cfg["params"])
-    triggers = _build_triggers(req)
-    for idx, trig in enumerate(triggers):
-        job_id = f"{sched_id}__{idx}"
-        scheduler.add_job(
-            execute_scrape,
-            trigger=trig,
-            id=job_id,
-            replace_existing=True,
-            kwargs={
-                "days": req.days,
-                "max_pages": req.max_pages,
-                "no_sheet": req.no_sheet,
-                "trigger": f"schedule:{req.name}",
-            },
-        )
-        if cfg.get("paused"):
-            scheduler.pause_job(job_id)
+    trig = _build_trigger(req)
+    job_id = f"{sched_id}__0"
+    scheduler.add_job(
+        execute_scrape,
+        trigger=trig,
+        id=job_id,
+        replace_existing=True,
+        kwargs={
+            "days": req.days,
+            "max_pages": req.max_pages,
+            "no_sheet": req.no_sheet,
+            "trigger": f"schedule:{req.name}",
+        },
+    )
+    if cfg.get("paused"):
+        scheduler.pause_job(job_id)
 
 
 @asynccontextmanager
@@ -346,7 +304,6 @@ def get_status() -> Dict[str, Any]:
         schedules_out.append({
             "id": sid,
             "name": cfg["params"]["name"],
-            "mode": cfg["params"]["mode"],
             "timezone": cfg["params"]["timezone"],
             "summary": cfg.get("summary", ""),
             "paused": bool(cfg.get("paused", False)),
@@ -394,25 +351,15 @@ def trigger_run(req: RunRequest) -> Dict[str, str]:
 
 
 def _summarize_schedule(req: ScheduleRequest) -> str:
-    if req.mode == "once":
+    if req.run_at:
         return f"Once at {req.run_at} ({req.timezone})"
-    if req.mode == "interval":
-        return f"Every {req.interval_value} {req.interval_unit}"
-    if req.mode == "daily":
-        return f"Daily at {req.time1} ({req.timezone})"
-    if req.mode == "twice_daily":
-        return f"Twice daily at {req.time1} & {req.time2} ({req.timezone})"
-    if req.mode == "weekly":
-        return f"Weekly on {req.day_of_week.upper()} at {req.time1} ({req.timezone})"
-    if req.mode == "monthly":
-        return f"Monthly on day {req.day_of_month} at {req.time1} ({req.timezone})"
-    return f"Cron: {req.cron_expr} ({req.timezone})"
+    return f"Cron: {req.cron_expr.strip()} ({req.timezone})"
 
 
 @app.post("/api/schedules")
 def create_schedule(req: ScheduleRequest) -> Dict[str, Any]:
     try:
-        _build_triggers(req)
+        _build_trigger(req)
     except Exception as exc:  # noqa: BLE001
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

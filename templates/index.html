@@ -135,6 +135,17 @@
     .stats { display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.88rem; margin-bottom: 10px; }
     .stats div strong { color: var(--accent); }
     html.dark .stats div strong { color: var(--ok-fg); }
+    .pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+    .pill {
+      background: var(--sec-bg); color: var(--text); border: 1px solid var(--border);
+      border-radius: 999px; padding: 5px 11px; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    }
+    .pill:hover { background: var(--sec-hover); }
+    .pill.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .cron-hint { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 6px; text-align: center; }
+    .cron-hint span { font-size: 0.72rem; color: var(--muted); background: var(--sec-bg); padding: 3px 4px; border-radius: 4px; }
+    .toast { font-size: 0.84rem; margin-left: 10px; color: var(--ok-fg); }
+    .toast.err { color: var(--err-fg); }
     .hidden { display: none; }
     details summary { cursor: pointer; font-weight: 600; color: var(--accent); }
     html.dark details summary { color: var(--ok-fg); }
@@ -201,7 +212,7 @@
       </div>
 
       <div class="card">
-        <h2>Add Custom Schedule</h2>
+        <h2>Add Custom Schedule (Cron)</h2>
         <form id="schedForm">
           <div class="row">
             <div>
@@ -210,28 +221,39 @@
             </div>
             <div>
               <label for="schedTz">Timezone</label>
-              <select id="schedTz">
-                <option value="America/New_York">America/New_York (ET)</option>
-                <option value="UTC">UTC</option>
-                <option value="Asia/Kolkata">Asia/Kolkata (IST)</option>
-                <option value="America/Chicago">America/Chicago (CT)</option>
-                <option value="America/Los_Angeles">America/Los_Angeles (PT)</option>
-              </select>
+              <input id="schedTz" list="tzList" value="UTC" required />
+              <datalist id="tzList">
+                <option value="Asia/Kolkata"></option>
+                <option value="America/New_York"></option>
+                <option value="America/Chicago"></option>
+                <option value="America/Los_Angeles"></option>
+                <option value="UTC"></option>
+              </datalist>
             </div>
           </div>
 
+          <label>Quick Presets (click to fill, or type any 5-field cron below)</label>
+          <div class="pills" id="presetPills">
+            <button type="button" class="pill" data-cron="* * * * *">Every Minute</button>
+            <button type="button" class="pill" data-cron="0 */6 * * *">Every 6 Hours</button>
+            <button type="button" class="pill active" data-cron="0 8 * * *">Daily 8:00 AM</button>
+            <button type="button" class="pill" data-cron="0 8,20 * * *">Twice Daily</button>
+            <button type="button" class="pill" data-cron="0 9 * * 1">Weekly Mon</button>
+            <button type="button" class="pill" data-cron="0 9 1 * *">Monthly 1st</button>
+            <button type="button" class="pill" data-once="1">One-Time</button>
+          </div>
+
           <div class="row">
-            <div>
-              <label for="schedMode">Frequency</label>
-              <select id="schedMode">
-                <option value="daily">Daily (exact time)</option>
-                <option value="twice_daily">Twice a day (two exact times)</option>
-                <option value="interval">Periodically (every N min/hr)</option>
-                <option value="weekly">Weekly (day + exact time)</option>
-                <option value="monthly">Monthly (date + exact time)</option>
-                <option value="once">Single time (one-off)</option>
-                <option value="cron">Custom Cron (5-field)</option>
-              </select>
+            <div id="cronWrap">
+              <label for="schedCron">Cron Expression (5-field)</label>
+              <input id="schedCron" type="text" value="0 8 * * *" style="font-family: ui-monospace, monospace;" placeholder="* * * * *" />
+              <div class="cron-hint">
+                <span>min (0-59)</span><span>hour (0-23)</span><span>day (1-31)</span><span>mon (1-12)</span><span>dow (0-6)</span>
+              </div>
+            </div>
+            <div id="onceWrap" class="hidden">
+              <label for="schedRunAt">Exact Date &amp; Time</label>
+              <input id="schedRunAt" type="datetime-local" />
             </div>
             <div>
               <label for="schedDays">Look-back Days</label>
@@ -239,58 +261,10 @@
             </div>
           </div>
 
-          <div id="optOnce" class="field hidden">
-            <label for="schedRunAt">Exact Date &amp; Time</label>
-            <input id="schedRunAt" type="datetime-local" />
+          <div class="btn-row">
+            <button type="submit">Save Schedule</button>
+            <span id="schedMsg" class="toast"></span>
           </div>
-
-          <div id="optInterval" class="row hidden">
-            <div>
-              <label for="schedIntVal">Every</label>
-              <input id="schedIntVal" type="number" min="1" max="10080" value="6" />
-            </div>
-            <div>
-              <label for="schedIntUnit">Unit</label>
-              <select id="schedIntUnit">
-                <option value="hours">Hours</option>
-                <option value="minutes">Minutes</option>
-              </select>
-            </div>
-          </div>
-
-          <div id="optTime1" class="row">
-            <div>
-              <label for="schedTime1">Time (HH:MM)</label>
-              <input id="schedTime1" type="time" value="08:00" />
-            </div>
-            <div id="optTime2" class="hidden">
-              <label for="schedTime2">Second Time (HH:MM)</label>
-              <input id="schedTime2" type="time" value="20:00" />
-            </div>
-            <div id="optDow" class="hidden">
-              <label for="schedDow">Day of Week</label>
-              <select id="schedDow">
-                <option value="mon">Monday</option>
-                <option value="tue">Tuesday</option>
-                <option value="wed">Wednesday</option>
-                <option value="thu">Thursday</option>
-                <option value="fri">Friday</option>
-                <option value="sat">Saturday</option>
-                <option value="sun">Sunday</option>
-              </select>
-            </div>
-            <div id="optDom" class="hidden">
-              <label for="schedDom">Day of Month (1–28)</label>
-              <input id="schedDom" type="number" min="1" max="28" value="1" />
-            </div>
-          </div>
-
-          <div id="optCron" class="field hidden">
-            <label for="schedCron">Cron Expression (min hour dom mon dow)</label>
-            <input id="schedCron" type="text" placeholder="0 8,20 * * *" />
-          </div>
-
-          <button type="submit">Save Schedule</button>
         </form>
       </div>
 
@@ -359,19 +333,26 @@
     });
     syncThemeLabel();
 
-    const modeEl = document.getElementById("schedMode");
-    function updateModeFields() {
-      const m = modeEl.value;
-      document.getElementById("optOnce").classList.toggle("hidden", m !== "once");
-      document.getElementById("optInterval").classList.toggle("hidden", m !== "interval");
-      document.getElementById("optCron").classList.toggle("hidden", m !== "cron");
-      document.getElementById("optTime1").classList.toggle("hidden", ["once", "interval", "cron"].includes(m));
-      document.getElementById("optTime2").classList.toggle("hidden", m !== "twice_daily");
-      document.getElementById("optDow").classList.toggle("hidden", m !== "weekly");
-      document.getElementById("optDom").classList.toggle("hidden", m !== "monthly");
-    }
-    modeEl.addEventListener("change", updateModeFields);
-    updateModeFields();
+    try {
+      document.getElementById("schedTz").value = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    } catch (_) {}
+
+    let isOneTime = false;
+    const pills = document.querySelectorAll("#presetPills .pill");
+    const cronInput = document.getElementById("schedCron");
+    pills.forEach(btn => {
+      btn.addEventListener("click", () => {
+        pills.forEach(p => p.classList.remove("active"));
+        btn.classList.add("active");
+        isOneTime = Boolean(btn.dataset.once);
+        document.getElementById("cronWrap").classList.toggle("hidden", isOneTime);
+        document.getElementById("onceWrap").classList.toggle("hidden", !isOneTime);
+        if (!isOneTime && btn.dataset.cron) cronInput.value = btn.dataset.cron;
+      });
+    });
+    cronInput.addEventListener("input", () => {
+      pills.forEach(p => p.classList.toggle("active", p.dataset.cron === cronInput.value.trim()));
+    });
 
     let pollTimer = null;
     let lastFinishedSeen = null;
@@ -519,18 +500,12 @@
 
     document.getElementById("schedForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      const msgEl = document.getElementById("schedMsg");
       const body = {
         name: document.getElementById("schedName").value,
-        mode: modeEl.value,
-        timezone: document.getElementById("schedTz").value,
-        run_at: document.getElementById("schedRunAt").value || null,
-        interval_value: Number(document.getElementById("schedIntVal").value),
-        interval_unit: document.getElementById("schedIntUnit").value,
-        time1: document.getElementById("schedTime1").value,
-        time2: document.getElementById("schedTime2").value,
-        day_of_week: document.getElementById("schedDow").value,
-        day_of_month: Number(document.getElementById("schedDom").value),
-        cron_expr: document.getElementById("schedCron").value || null,
+        timezone: document.getElementById("schedTz").value.trim() || "UTC",
+        cron_expr: isOneTime ? null : (cronInput.value.trim() || null),
+        run_at: isOneTime ? (document.getElementById("schedRunAt").value || null) : null,
         days: Number(document.getElementById("schedDays").value),
       };
       const res = await fetch("/api/schedules", {
@@ -538,7 +513,15 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (!res.ok) alert((await res.json()).detail || "Invalid schedule");
+      const data = await res.json();
+      if (!res.ok) {
+        msgEl.className = "toast err";
+        msgEl.textContent = data.detail || "Invalid schedule";
+      } else {
+        msgEl.className = "toast";
+        msgEl.textContent = "Saved!";
+        setTimeout(() => { msgEl.textContent = ""; }, 2000);
+      }
       refreshStatus();
     });
 
